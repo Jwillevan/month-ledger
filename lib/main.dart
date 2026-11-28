@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'model.dart';
+import 'shopping_page.dart';
 
 void main() => runApp(const BudgetApp());
 const bridge = MethodChannel('monthledger/storage');
@@ -468,6 +469,37 @@ class _LedgerHomeState extends State<LedgerHome> {
     ],
   );
   Future<void> transaction([Entry? existing]) async {
+    final purchase = data.shopping.purchases
+        .where((p) => p.expenseIds.contains(existing?.id))
+        .firstOrNull;
+    if (purchase != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Shopping purchase'),
+          content: SizedBox(
+            width: 600,
+            height: 650,
+            child: ShoppingPage(
+              data: data,
+              commit: (next) async {
+                final ok = await commit(next);
+                if (ok && ctx.mounted) Navigator.pop(ctx);
+                return ok;
+              },
+              initialPurchase: purchase.id,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     String cat =
         existing?.category ?? data.categories.firstWhere((c) => !c.income).id;
     DateTime date =
@@ -650,10 +682,24 @@ class _LedgerHomeState extends State<LedgerHome> {
                                 await transaction(e);
                               } else if (await confirm(
                                 'Delete transaction?',
-                                'Remove ${money(e.cents)} from ${c.name}?',
+                                data.shopping.purchases.any(
+                                      (p) => p.expenseIds.contains(e.id),
+                                    )
+                                    ? 'Remove all expenses linked to this receipt? Purchase history and the original receipt total will remain.'
+                                    : 'Remove ${money(e.cents)} from ${c.name}?',
                               )) {
                                 final next = data.copy();
-                                next.entries.removeWhere((x) => x.id == e.id);
+                                final linked = next.shopping.purchases
+                                    .where((p) => p.expenseIds.contains(e.id))
+                                    .firstOrNull;
+                                if (linked != null) {
+                                  next.entries.removeWhere(
+                                    (x) => linked.expenseIds.contains(x.id),
+                                  );
+                                  linked.expenseIds.clear();
+                                } else {
+                                  next.entries.removeWhere((x) => x.id == e.id);
+                                }
                                 await commit(next);
                               }
                             },
@@ -783,6 +829,7 @@ class _LedgerHomeState extends State<LedgerHome> {
       'Transactions',
       'Yearly summary',
       'Backup & help',
+      'Shopping List',
     ];
     return Scaffold(
       appBar: AppBar(
@@ -836,6 +883,7 @@ class _LedgerHomeState extends State<LedgerHome> {
                       Icons.receipt_long_outlined,
                       Icons.bar_chart,
                       Icons.settings_outlined,
+                      Icons.shopping_cart_outlined,
                     ][i],
                   ),
                   title: Text(titles[i]),
@@ -880,14 +928,19 @@ class _LedgerHomeState extends State<LedgerHome> {
                       transactions,
                       yearly,
                       settings,
+                      () => ShoppingPage(data: data, commit: commit),
                     ][page](),
                   ),
                 ),
               ],
             ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: page < 4 ? page : 0,
-        onDestinationSelected: (i) => setState(() => page = i),
+        selectedIndex: page == 5
+            ? 4
+            : page < 4
+            ? page
+            : 0,
+        onDestinationSelected: (i) => setState(() => page = i == 4 ? 5 : i),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
@@ -899,6 +952,10 @@ class _LedgerHomeState extends State<LedgerHome> {
             label: 'Entries',
           ),
           NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Year'),
+          NavigationDestination(
+            icon: Icon(Icons.shopping_cart_outlined),
+            label: 'Shopping',
+          ),
         ],
       ),
     );

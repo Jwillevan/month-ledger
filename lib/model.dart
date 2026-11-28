@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'shopping_model.dart';
+
 String monthKey(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}';
 int? parseCents(String value) {
@@ -35,7 +37,13 @@ class BudgetData {
   final List<Category> categories;
   final Map<String, Map<String, int>> plans;
   final List<Entry> entries;
-  BudgetData(this.categories, this.plans, this.entries);
+  final ShoppingData shopping;
+  BudgetData(
+    this.categories,
+    this.plans,
+    this.entries, [
+    ShoppingData? shopping,
+  ]) : shopping = shopping ?? ShoppingData.empty();
   factory BudgetData.empty() => BudgetData(
     [
       Category('salary', 'Salary', true),
@@ -76,7 +84,8 @@ class BudgetData {
   int net(DateTime month, bool actual) =>
       total(month, true, actual) - total(month, false, actual);
   Map<String, dynamic> toJson() => {
-    'version': 1,
+    'version': 2,
+    'shopping': shopping.toJson(),
     'categories': categories.map((c) => c.toJson()).toList(),
     'plans': plans,
     'entries': entries.map((e) => e.toJson()).toList(),
@@ -85,7 +94,9 @@ class BudgetData {
   static BudgetData decode(String raw) {
     if (raw.length > 10000000) throw const FormatException('Backup too large');
     final j = jsonDecode(raw) as Map<String, dynamic>;
-    if (j['version'] != 1) throw const FormatException('Unknown version');
+    if (j['version'] != 1 && j['version'] != 2) {
+      throw const FormatException('Unknown version');
+    }
     final cats = (j['categories'] as List)
         .map(
           (c) => Category(
@@ -143,6 +154,13 @@ class BudgetData {
         )) {
       throw const FormatException('Invalid transaction');
     }
-    return BudgetData(cats, plans, entries);
+    final data = BudgetData(
+      cats,
+      plans,
+      entries,
+      j['version'] == 2 ? ShoppingData.fromJson(j['shopping']) : null,
+    );
+    data.shopping.validate(data);
+    return data;
   }
 }
