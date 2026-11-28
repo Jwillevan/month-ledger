@@ -58,6 +58,7 @@ class _LedgerHomeState extends State<LedgerHome> {
   BudgetData data = BudgetData.empty();
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   int page = 0;
+  String? purchaseToOpen;
   bool loading = true, busy = false, loadFailed = false;
   String get key => monthKey(month);
   @override
@@ -473,31 +474,10 @@ class _LedgerHomeState extends State<LedgerHome> {
         .where((p) => p.expenseIds.contains(existing?.id))
         .firstOrNull;
     if (purchase != null) {
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Shopping purchase'),
-          content: SizedBox(
-            width: 600,
-            height: 650,
-            child: ShoppingPage(
-              data: data,
-              commit: (next) async {
-                final ok = await commit(next);
-                if (ok && ctx.mounted) Navigator.pop(ctx);
-                return ok;
-              },
-              initialPurchase: purchase.id,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
-      );
+      setState(() {
+        page = 5;
+        purchaseToOpen = purchase.id;
+      });
       return;
     }
     String cat =
@@ -928,7 +908,12 @@ class _LedgerHomeState extends State<LedgerHome> {
                       transactions,
                       yearly,
                       settings,
-                      () => ShoppingPage(data: data, commit: commit),
+                      () => ShoppingPage(
+                        key: ValueKey(purchaseToOpen),
+                        data: data,
+                        commit: commit,
+                        initialPurchase: purchaseToOpen,
+                      ),
                     ][page](),
                   ),
                 ),

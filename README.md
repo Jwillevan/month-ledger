@@ -11,6 +11,7 @@ Copy **Month-Ledger.apk** to your Android phone, open it, and allow installation
 - **Overview** opens to the current month. Planned and actual amounts are read-only here. Scroll vertically to see more categories, or horizontally to see Difference. Headings stay above the figures and category names remain on the left.
 - **Plan** lets you change amounts for the chosen month, add income or expense categories, or copy the prior month. New categories appear across all months, starting at zero.
 - **Entries** records actual income or spending. Choose the category, amount and date. Tap a saved entry to edit it, or use its menu to delete it.
+- **Shopping** supports shopping checklists, optional groups and item details, receipt-based expenses and Purchase History. Check items as you shop, then choose **Finish Shopping**. Recording an expense is optional; without recording, the receipt amount is optional too. Use **New purchase** for unplanned purchases.
 - **Year** shows planned and actual income, expenses, and gain or loss for all twelve months and the full selected year.
 - Use the month arrows, tap the month title to choose another date, or tap the calendar at top right to return to the current month.
 - The navigation menu includes **Backup & help**. Save a backup periodically and before uninstalling. Restoring a backup replaces all existing data after confirmation.
@@ -27,7 +28,7 @@ The interface and data model can be reused for iPhone. iPhone platform storage a
 
 ## Development
 
-Open this folder as a Flutter project. Use Flutter 3.47.2 / Dart 3.13.2, JDK 21, Android SDK 36, Build Tools 36.0.0 and NDK 28.2.13676358. The Android build uses Gradle 8.14.3, AGP 8.11.1 and Kotlin 2.2.20.
+Open this folder as a Flutter project. Use Flutter 3.47.7 / Dart 3.13.5, JDK 21, Android SDK 36, Build Tools 36.0.0 and NDK 28.2.13676358. The Android build uses Gradle 8.14.3, AGP 8.11.1 and Kotlin 2.2.20.
 
 ```
 flutter pub get
@@ -41,3 +42,11 @@ The prototype release uses Android's development signing configuration. Keep the
 Automated checks cover exact cent parsing, invalid input/backups, independent monthly plans, calendar-year totals, transaction entry, saving/reopening, and frozen table headings. These tests mock the Android storage bridge; they do not replace on-device testing of installation and Android file pickers.
 
 See [Flutter's Android deployment guide](https://docs.flutter.dev/deployment/android) for release and installation details.
+
+## Shopping and purchase tracking
+
+Lists stay active until you delete them. Their menu creates/renames lists and groups. Edit an item to change its list/group or add optional details; its menu supports multi-selection. Drag handles reorder items and groups. Estimated totals show how many items have no price; enter the estimated total for the desired quantity, since quantities are descriptive. Expand the budget preview for estimated current-month category projections.
+
+Finishing moves only checked items to history. Enter the final receipt amount including tax and discounts; recording creates one expense by default. Optional splitting accepts manual amounts across existing budget categories and requires an exact total. Individual prices are never required. History lets you search, filter, review linked expenses, correct purchases, re-add items and restore accidental completions. Financial corrections ask for confirmation. Restoring checklist items does not reverse spending; correct the purchase separately if needed.
+
+Version 1 backups migrate automatically. Keep a backup before updating. See [storage and accounting](SHOPPING.md) and [changelog](CHANGELOG.md) for schema and lifecycle details. Android integration tests are available in `integration_test/purchase_test.dart` and must run on an isolated test device because they replace its local sample budget.

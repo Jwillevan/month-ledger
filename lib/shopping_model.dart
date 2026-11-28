@@ -4,12 +4,14 @@ String newId() => DateTime.now().microsecondsSinceEpoch.toString();
 
 class ShoppingItem {
   String id, name, list, group, quantity, store, category, priority, notes;
+  String sourceListName;
   int? estimated, actual;
   bool checked;
   ShoppingItem({
     required this.id,
     required this.name,
     required this.list,
+    this.sourceListName = '',
     this.group = '',
     this.quantity = '',
     this.store = '',
@@ -24,6 +26,7 @@ class ShoppingItem {
     'id': id,
     'name': name,
     'list': list,
+    'sourceListName': sourceListName,
     'group': group,
     'quantity': quantity,
     'store': store,
@@ -38,6 +41,7 @@ class ShoppingItem {
     id: j['id'],
     name: j['name'],
     list: j['list'],
+    sourceListName: j['sourceListName'] ?? '',
     group: j['group'],
     quantity: j['quantity'],
     store: j['store'],
@@ -65,6 +69,7 @@ class Purchase {
   int? cents;
   final List<ShoppingItem> items;
   final List<String> expenseIds;
+  final Map<String, int> allocations;
   Purchase(
     this.id,
     this.store,
@@ -72,8 +77,9 @@ class Purchase {
     this.date,
     this.cents,
     this.items,
-    this.expenseIds,
-  );
+    this.expenseIds, [
+    Map<String, int>? allocations,
+  ]) : allocations = allocations ?? {};
   Map<String, dynamic> toJson() => {
     'id': id,
     'store': store,
@@ -82,6 +88,7 @@ class Purchase {
     'cents': cents,
     'items': items.map((e) => e.toJson()).toList(),
     'expenseIds': expenseIds,
+    'allocations': allocations,
   };
 }
 
@@ -119,6 +126,7 @@ class ShoppingData {
               ShoppingItem.fromJson(Map<String, dynamic>.from(i)),
           ],
           List<String>.from(p['expenseIds']),
+          Map<String, int>.from(p['allocations'] ?? {}),
         ),
     ],
   );
@@ -129,7 +137,8 @@ class ShoppingData {
         .where((e) => !e.income)
         .map((e) => e.id)
         .toSet();
-    if (listIds.length != lists.length ||
+    if (lists.isEmpty ||
+        listIds.length != lists.length ||
         lists.any(
           (l) =>
               l.id.isEmpty ||
@@ -162,8 +171,22 @@ class ShoppingData {
     }
     final linked = <String>{};
     for (final p in purchases) {
-      if (!amount(p.cents) || p.date.year < 2000 || p.date.year > 2100) {
+      if (p.id.isEmpty ||
+          p.items.map((i) => i.id).toSet().length != p.items.length ||
+          !amount(p.cents) ||
+          p.date.year < 2000 ||
+          p.date.year > 2100) {
         throw const FormatException('Invalid purchase');
+      }
+      if (p.allocations.entries.any(
+            (a) =>
+                !catIds.contains(a.key) ||
+                a.value <= 0 ||
+                a.value > 99999999999,
+          ) ||
+          (p.allocations.isNotEmpty &&
+              p.allocations.values.fold<int>(0, (a, b) => a + b) != p.cents)) {
+        throw const FormatException('Invalid historical allocations');
       }
       for (final id in p.expenseIds) {
         if (!linked.add(id) ||
@@ -186,6 +209,20 @@ class ShoppingData {
   // Call on a copied BudgetData, then persist the entire snapshot once.
   void complete(BudgetData data, Purchase p, Map<String, int> allocations) {
     if (purchases.any((e) => e.id == p.id)) return;
+    if (p.id.isEmpty ||
+        p.date.year < 2000 ||
+        p.date.year > 2100 ||
+        (p.cents != null && (p.cents! < 0 || p.cents! > 99999999999)) ||
+        p.expenseIds.isNotEmpty) {
+      throw const FormatException('Invalid receipt');
+    }
+    for (final i in p.items) {
+      if (i.sourceListName.isEmpty) {
+        i.sourceListName =
+            lists.where((l) => l.id == i.list).firstOrNull?.name ??
+            'Unplanned purchase';
+      }
+    }
     final selected = p.items.map((e) => e.id).toSet();
     if (selected.length != p.items.length) {
       throw const FormatException('Duplicate item');
@@ -214,6 +251,10 @@ class ShoppingData {
         ),
       );
     }
+    if (entries.any((e) => data.entries.any((old) => old.id == e.id))) {
+      throw const FormatException('Duplicate expense ID');
+    }
+    p.allocations.addAll(allocations);
     p.expenseIds.addAll(entries.map((e) => e.id));
     data.entries.addAll(entries);
     purchases.add(p);

@@ -899,9 +899,19 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   Text(p.notes),
                   Text(
                     p.expenseIds.isEmpty
-                        ? 'No linked expense'
+                        ? (p.allocations.isEmpty
+                              ? 'No linked expense'
+                              : 'Previously recorded; linked expenses removed')
                         : 'Linked expense records',
                   ),
+                  if (p.expenseIds.isEmpty)
+                    for (final a in p.allocations.entries)
+                      ListTile(
+                        title: Text(
+                          'Previous allocation: ${data.categories.firstWhere((c) => c.id == a.key).name}',
+                        ),
+                        subtitle: Text(price(a.value)),
+                      ),
                   for (final e in data.entries.where(
                     (e) => p.expenseIds.contains(e.id),
                   ))
@@ -1024,6 +1034,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
   }
 
   Widget historyView() {
+    final sourceLists = {for (final l in shopping.lists) l.id: l.name};
+    for (final i in shopping.purchases.expand((p) => p.items)) {
+      if (i.list.isNotEmpty) {
+        sourceLists.putIfAbsent(
+          i.list,
+          () => i.sourceListName.isEmpty ? 'Previous list' : i.sourceListName,
+        );
+      }
+    }
     final purchases =
         shopping.purchases
             .where(
@@ -1077,8 +1096,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
               isExpanded: true,
               items: [
                 const DropdownMenuItem(value: '', child: Text('All lists')),
-                for (final l in shopping.lists)
-                  DropdownMenuItem(value: l.id, child: Text(l.name)),
+                for (final l in sourceLists.entries)
+                  DropdownMenuItem(value: l.key, child: Text(l.value)),
               ],
               onChanged: (v) => setState(() => listFilter = v!),
             ),
@@ -1116,7 +1135,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                 ListTile(
                   title: Text(p.store.isEmpty ? 'Purchase' : p.store),
                   subtitle: Text(
-                    '${p.date.toString().split(' ').first} · ${p.items.length} items · ${p.expenseIds.isEmpty ? 'No expense' : 'Expense recorded'}',
+                    '${p.date.toString().split(' ').first} · ${p.items.length} items · ${p.expenseIds.isEmpty ? (p.allocations.isEmpty ? 'No expense' : 'Linked expenses removed') : 'Expense recorded'}',
                   ),
                   trailing: Text(p.cents == null ? '—' : price(p.cents!)),
                   onTap: () => details(p),
