@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'model.dart';
 import 'shopping_page.dart';
+import 'reporting_settings.dart';
 
 void main() => runApp(const BudgetApp());
 const bridge = MethodChannel('monthledger/storage');
@@ -769,6 +770,15 @@ class _LedgerHomeState extends State<LedgerHome> {
   Widget settings() => ListView(
     padding: const EdgeInsets.all(20),
     children: [
+      ListTile(
+        leading: const Icon(Icons.link),
+        title: const Text('Central Reporting'),
+        subtitle: const Text('Authorize local read-only financial reporting'),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ReportingSettings()),
+        ),
+      ),
       const Text(
         'Your budget, on your phone.',
         style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold, color: ink),

@@ -9,27 +9,36 @@ import android.content.Intent
 class MainActivity : FlutterActivity() {
     private var pending: MethodChannel.Result? = null
     private var payload: String? = null
+    private val reportingIo = java.util.concurrent.Executors.newSingleThreadExecutor()
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "monthledger/storage").setMethodCallHandler { call, result ->
             try {
                 val prefs = getSharedPreferences("ledger", MODE_PRIVATE)
                 when (call.method) {
+                    "reportExport" -> reportingIo.execute {
+                        try {
+                            val text=BudgetReporting.export(this,call.argument<String>("start")!!,call.argument<String>("endExclusive")!!)
+                            runOnUiThread { result.success(text) }
+                        } catch(_:Exception) { runOnUiThread { result.error("EXPORT_FAILED","Choose a valid, smaller reporting period.",null) } }
+                    }
+                    "reportStatus" -> result.success(BudgetGrant.status(this))
+                    "reportGrant" -> { val args = call.arguments as Map<*,*>; BudgetGrant.enable(this,args["enabled"] == true,args["fingerprint"] as? String); result.success(BudgetGrant.status(this)) }
                     "load" -> result.success(prefs.getString("data", null))
                     "save" -> {
                         val ok = prefs.edit().putString("data", call.arguments as String).commit()
                         if (ok) result.success(true) else result.error("SAVE", "Unable to save", null)
                     }
-                    "export", "import" -> {
+                    "export", "reportSave", "import" -> {
                         if (pending != null) { result.error("BUSY", "File chooser already open", null) }
                         else {
                             pending = result
                             payload = call.arguments as? String
-                            val export = call.method == "export"
+                            val export = call.method != "import"
                             val intent = Intent(if (export) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).apply {
                                 addCategory(Intent.CATEGORY_OPENABLE)
                                 type = if (export) "application/json" else "*/*"
-                                if (export) putExtra(Intent.EXTRA_TITLE, "Month-Ledger-backup.json")
+                                if (export) putExtra(Intent.EXTRA_TITLE, if(call.method == "reportSave") "Central-Reporting-Month-Ledger.json" else "Month-Ledger-backup.json")
                             }
                             startActivityForResult(intent, if (export) 701 else 702)
                         }

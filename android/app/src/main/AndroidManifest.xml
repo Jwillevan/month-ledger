@@ -1,9 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.centralreporting.central_reporting"/></queries>
     <application
         android:label="Month Ledger"
         android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@drawable/ledger_icon">
+        <provider android:name=".BudgetReportingProvider" android:authorities="com.monthledger.month_ledger.reporting.v1" android:exported="true" android:grantUriPermissions="false"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"
